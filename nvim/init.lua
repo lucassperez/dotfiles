@@ -1,14 +1,14 @@
 function P(...)
   if ... == nil then
-    vim.notify('nil', vim.log.levels.INFO)
-    return
+    print('nil')
+    return nil
   end
 
   for _, value in pairs({ ... }) do
     if type(value) == 'string' then
-      vim.notify(value, vim.log.levels.INFO)
+      print(value)
     else
-      vim.notify(vim.inspect(value), vim.log.levels.INFO)
+      print(vim.inspect(value))
     end
   end
 
