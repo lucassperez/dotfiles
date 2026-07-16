@@ -9,8 +9,12 @@ return {
     require('fzf-lua').diagnostics_workspace({ jump1 = false, async_or_timeout = true })
   end,
 
-  lsp_definition = function()
-    require('fzf-lua').lsp_definitions({ jump1 = true, async_or_timeout = true })
+  lsp_definition = function(cwd_only)
+    if cwd_only == nil then
+      cwd_only = true
+    end
+
+    require('fzf-lua').lsp_definitions({ jump1 = true, async_or_timeout = true, cwd_only = cwd_only })
   end,
 
   lsp_references = function()

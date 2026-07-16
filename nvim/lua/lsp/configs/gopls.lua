@@ -1,9 +1,11 @@
+local autosave_on_write = true
+
 local function golang_imports(client, bufnr, timeout_ms)
-  if not client.supports_method('textDocument/codeAction') then
+  if not client:supports_method('textDocument/codeAction') then
     return
   end
 
-  local params = vim.lsp.util.make_range_params()
+  local params = vim.lsp.util.make_range_params(nil, client.offset_encoding)
   params.context = { only = { 'source.organizeImports' } }
 
   local result = vim.lsp.buf_request_sync(bufnr, 'textDocument/codeAction', params, timeout_ms)
@@ -30,30 +32,32 @@ local function golang_imports(client, bufnr, timeout_ms)
   end
 end
 
+local function imports_and_format(client, bufnr, async_format)
+  golang_imports(client, bufnr, 1000)
+  vim.lsp.buf.format({ async = async_format })
+end
+
 local function on_attach(client, bufnr)
+  vim.keymap.set('n', 'K', function()
+    local fzf = require('plugins.fzf-lua') or {}
+    if fzf.lsp_definition then
+      fzf.lsp_definition(false)
+    else
+      vim.lsp.buf.definition()
+    end
+  end, { noremap = true, buffer = bufnr, desc = 'LSP(gopls): [FzfLua] Vai para a definição (cwd_only = false)' })
+
   vim.keymap.set('n', '\\f', function()
-    golang_imports(client, bufnr, 1000)
-    vim.lsp.buf.format({ async = true })
+    imports_and_format(client, bufnr, true)
   end, { noremap = true, buffer = bufnr, desc = 'LSP: Formata o buffer atual' })
 
   vim.keymap.set('n', '\\I', function()
     golang_imports(client, bufnr, 1000)
   end, { noremap = true, buffer = bufnr, desc = 'LSP: Organiza os imports' })
 
-  -- vim.api.nvim_create_autocmd('BufWritePre', {
-  --   buffer = bufnr,
-  --   callback = function()
-  --     golang_imports(client, bufnr, 1000)
-  --     vim.lsp.buf.format({ async = false, })
-  --   end,
-  --   desc = 'LSP: Formats the buffer before write with gopls',
-  -- })
-
   vim.api.nvim_buf_create_user_command(bufnr, 'Format', function(opts)
     -- Call 'Format no_async' to not format asynchronously
-    local format_opts = { async = opts.args ~= 'no_async' }
-    golang_imports(client, bufnr, 1000)
-    vim.lsp.buf.format(format_opts)
+    imports_and_format(client, bufnr, opts.args ~= 'no_async')
   end, {
     desc = 'LSP: Formata o buffer atual e organiza os imports. Format no_async pra formatar sincronamente',
     nargs = '?',
@@ -66,10 +70,19 @@ local function on_attach(client, bufnr)
     -- then the file would be written before the formatting finishes, leaving
     -- the buffer in modified state and the written file to the disc
     -- without the changes.
-    command = 'Format no_async',
+    -- command = 'Format no_async',
+    callback = function()
+      if autosave_on_write then
+        imports_and_format(client, bufnr, false)
+      end
+    end,
     desc = 'LSP: Formats the buffer and organize imports before write with gopls '
       .. '(It uses Format no_async user command)',
   })
+
+  vim.api.nvim_create_user_command('ToggleFormatOnSave', function()
+    autosave_on_write = not autosave_on_write
+  end, {})
 
   -- local root_dir = client.config.root_dir
   -- if root_dir then vim.api.nvim_set_current_dir(root_dir) end
@@ -83,6 +96,14 @@ return {
     gopls = {
       analyses = {
         unusedparams = true,
+        -- ST1000 is staticcheck check that forces every
+        --        package to have a package comment.
+        ST1000 = false,
+
+        -- QF1012 I want to allocate an unnecessary string, please let me.
+        QF1012 = false,
+
+        S1008 = false,
       },
       staticcheck = true,
     },

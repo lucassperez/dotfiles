@@ -1,9 +1,9 @@
 local function organize_imports(client, bufnr, timeout_ms)
-  if not client.supports_method('textDocument/codeAction') then
+  if not client:supports_method('textDocument/codeAction') then
     return
   end
 
-  local params = vim.lsp.util.make_range_params()
+  local params = vim.lsp.util.make_range_params(nil, client.offset_encoding)
   params.context = {
     only = {
       'source.organizeImports',
