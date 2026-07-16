@@ -284,7 +284,6 @@ require('pack_wrap').call({
     before = function()
       require('plugins.vim-closetag')
     end,
-    event = 'InsertEnter',
   },
   -- {
   --   'windwp/nvim-ts-autotag',
