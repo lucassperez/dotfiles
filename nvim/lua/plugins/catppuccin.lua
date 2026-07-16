@@ -66,6 +66,11 @@ require('catppuccin').setup({
       Visual = { bg = '#61677d', style = { 'bold' } },
       HighlightOnYank = { bg = '#71778d' }, -- see settings for this
 
+      -- Elixir's char lists and Go's runes, for example, use this,
+      -- and I want it to be significantly different from the normal String,
+      -- which by default on this flavour, String has guifg=#a6d189.
+      Character = { fg = '#eec254' },
+
       CursorLineNr = { fg = '#e2e209' },
       SignColumn = { fg = '#a8a8a8' },
       LineNr = { fg = '#8a8a8a' },
