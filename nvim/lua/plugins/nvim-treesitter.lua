@@ -20,6 +20,10 @@ text_objects_configs.create_keymaps()
 vim.api.nvim_create_autocmd('FileType', {
   callback = function(ev)
     pcall(vim.treesitter.start, ev.buf)
+    if ev.match == 'json' then
+      local hl = vim.treesitter.highlighter.active[ev.buf]
+      if hl then hl:destroy() end
+    end
     if ev.match == 'ruby' and vim.bo[ev.buf].filetype == 'ruby' then
       vim.bo[ev.buf].indentexpr = "v:lua.require('nvim-treesitter').indentexpr()"
       return
