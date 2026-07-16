@@ -205,15 +205,15 @@ ESTÁGIO 4: Fazer os nomes únicos
   }
 }
 
-!!!
-MEGA IMPORTANTE
-!!!
+Inicialmente, eu achava que:
   Pra cada chave (nó/galho da árvore), se o seu valor tiver tamanho 1  ou 0, o
   caminho percorrido até aqui
         >> JÁ É O SUFICIENTE PARA IDENTIFICAR UM NOME ÚNICO PRO ARQUIVO! <<
-!!!
-MEGA IMPORTANTE
-!!!
+
+Isso, porém, É FALSO!!
+Exemplo: a/b/c e a/x/b/c
+
+Nesse caso, c tem somente um filho (b), mas b tem mais de um pai (x e a)
 
 OBS: Em lua, #tabela retorna a quantidade de elementos POSICIONAIS (como se fosse array).
      A gente quer saber quantas CHAVES a tabela tem. Nesse caso, o operador # não vai funcionar.
@@ -229,12 +229,9 @@ OBS: Em lua, #tabela retorna a quantidade de elementos POSICIONAIS (como se foss
            iterar de qualquer jeito pela tabela
 Eu optei pela segunda opção para evitar alocação de memória nos casos mais comuns.
 
-No caso de achar um nó com apenas 1 filho, graças à propriedade MEGA IMPORTANTE
-citada acima, podemos simplesmente parar de coletar os caminhos e seguir
-recurisvamente até o final do galho, até chegar na última folha (leaf), que é
-uma tabela sem nenhuma chave mas com um valor POSICIONAL na primeira posição,
-que em lua é o índice 1. Esse valor é o bufnr do buffer que tem esse nome como o
-seu nome único de arquivo.
+No caso de achar que o subtree inteiro é um caminho único, o caminho coletado
+até aqui é suficiente para identificar unicamente o buffer. Extraímos, então,
+o bufnr da folha.
 
 Depois, fazemos o flat dessa buf_tree com esses caminhos unicamente
 identificáveis e seus bufnrs, assim:

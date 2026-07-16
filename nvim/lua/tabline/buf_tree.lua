@@ -6,54 +6,37 @@ local function is_leaf(node)
   return type(node[1]) == 'number'
 end
 
--- When reaching nodes that only has 1 or 0 keys, we have to go
--- to the last leaf to retrieve the bufnr. Reaching such a node means
--- that it is already enough to uniquely name a buffer.
-local function follow_linear_chain_until_leaf(node)
-  -- Generally speaking, node[1] is already the bufnr we are looking for.
-  -- There is a possible edge case where two buffers actually have the same
-  -- exact path. This can happen when both are unnamed.
-  -- In this case, the leaf/last node will have many bufnrs.
-  -- This is why we return the leaf, and not the bufnr at node[1].
-  -- We would be ignoring other bufnrs in this edge case.
+-- Returns the key of the only child of a node.
+-- If the node has more than one child, it returns nil.
+local function key_if_only_child(node)
+  local first_key_found
+  for k in pairs(node) do
+    if type(k) == 'string' then
+      if first_key_found then
+        return nil
+      end
+      first_key_found = k
+    end
+  end
+  return first_key_found
+end
+
+-- This function returns nil if the chain is not a single path until the leaf.
+-- There is a possible edge case where two buffers actually have the same
+-- exact path. This can happen when both are unnamed.
+-- In this case, the leaf/last node will have many bufnrs.
+-- This is why we return the leaf, and not the bufnr at node[1].
+-- We would be ignoring other bufnrs in this edge case.
+local function get_leaf_if_linear_path(node)
   if is_leaf(node) then return node end
 
-  local key
-  for k in pairs(node) do
-    -- If table has many keys, only god knows what this for loop does.
-    -- This function is only called if node has <= 1 child anyways.
-    -- It is assumed that in buf_tree, if a node has only 1 key, it is already a
-    -- uniquely identifiable path, and all the following nodes will also have
-    -- only 1 key, until we reach the last one, which has 0 keys but it has an
-    -- integer at the first index, the bufnr or the buf that generated that
-    -- whole branch.
-    key = k
-    break
-  end
+  local only_child_key = key_if_only_child(node)
 
-  if key == nil then
-    -- This should never happen.
-    -- If a node has no keys, it must have node[1] and
-    -- would have exited on the first line of this function.
-    -- But anyways.
+  if not only_child_key then
     return nil
   end
 
-  return follow_linear_chain_until_leaf(node[key])
-end
-
-local function has_at_most_one_child(node)
-  local found_a_child = false
-  for k in pairs(node) do
-    if type(k) == 'string' then
-      if found_a_child then
-        return false
-      end
-      found_a_child = true
-    end
-  end
-
-  return true
+  return get_leaf_if_linear_path(node[only_child_key])
 end
 
 --[[
@@ -62,38 +45,22 @@ This function gets a buf_tree and produces something like this:
   { "init.lua", "plugins", 2 },
   { "init.lua", "nvim", 1 },
 }
-It traverses buf_tree until it finds a path that can be used to
-uniquely identify a buffer name (node with only 1 key).
-It then stops collecting keys and dives until it finds the bufnr at the last
-leaf of the node and extract it.
+It traverses buf_tree accumulating path segments until the remaining subtree is
+an unbranching chain to a leaf. At this point, the path collected can be used to
+uniquely identify a buffer name.
 ]]
 local function collect_uniquely_identifiable_paths(node, path, result)
-  if is_leaf(node) or has_at_most_one_child(node) then
-    -- It is imperative that in the buf_tree, when a node has <= 1 children,
-    -- the entire subtree is a linear chain until leaf, where we have bufnrs
-    -- as positional arguments. Or current node is already the leaf.
-    -- In both cases, the follow_linear_chain_until_leaf function will retrieve
-    -- the last node (leaf).
-    -- There is a weird edge case where the leaf may hold multiple bufnrs. This
-    -- is the case if multiple buffers have the same exact name, which happens
-    -- for unnamed buffers.
+  local leaf = get_leaf_if_linear_path(node)
 
-    local leaf = follow_linear_chain_until_leaf(node)
-    if not leaf then
-      vim.notify(
-        string.format('tabline: Leaf is nil! %s -- %s', path, vim.inspect(node)),
-        vim.log.levels.ERROR
-      )
-    else
-      for _, bufnr in ipairs(leaf) do
-        -- The unpack pattern makes a shallow copy, but path is a list/array without
-        -- nested tables/lists/arrays, so I guess we're good not using vim.deepcopy?
-        local copy = { unpack(path) }
-        table.insert(copy, bufnr)
-        table.insert(result, copy)
-      end
-      return
+  if leaf then
+    for _, bufnr in ipairs(leaf) do
+      -- The unpack pattern makes a shallow copy, but path is a list/array without
+      -- nested tables/lists/arrays, so I guess we're good not using vim.deepcopy?
+      local copy = { unpack(path) }
+      table.insert(copy, bufnr)
+      table.insert(result, copy)
     end
+    return
   end
 
   for child in pairs(node) do
