@@ -33,14 +33,14 @@ if [ "$ACTUAL_BRANCH" = main -o "$ACTUAL_BRANCH" = master -o "$ACTUAL_BRANCH" = 
   # Just exit to keep the exit code of git log, be it zero or non zero
   exit
 
+elif [ "$(git rev-parse --verify -q develop)" ]; then
+  BRANCH=develop
+
 elif [ "$(git rev-parse --verify -q main)" ]; then
   BRANCH=main
 
 elif [ "$(git rev-parse --verify -q master)" ]; then
   BRANCH=master
-
-elif [ "$(git rev-parse --verify -q develop)" ]; then
-  BRANCH=develop
 
 else
   echo Neither main, master nor develop git branches found
